@@ -72,3 +72,23 @@ Hotelier_Structured_Data_Bootstrap::register();
 // Portfolio gallery picker (admin meta box + postmeta-backed image list)
 require_once HOTELIER_THEME_DIR . '/inc/admin/portfolio-gallery/hotelier-portfolio-gallery-bootstrap.php';
 
+// Skip only the all-success plugin/theme digest on 360Hotelier.
+add_filter( 'auto_plugin_theme_update_email', static function ( $email, $type, $successes, $failures ) {
+	if ( 'success' !== $type || empty( $successes ) || ! empty( $failures )
+		|| ! in_array( wp_parse_url( home_url(), PHP_URL_HOST ), array( '360hotelier.com', 'www.360hotelier.com' ), true ) ) {
+		return $email;
+	}
+
+	// Core calls wp_mail immediately after this filter. Match that message once.
+	$skip_digest = static function ( $result, $mail ) use ( &$skip_digest, $email ) {
+		remove_filter( 'pre_wp_mail', $skip_digest, PHP_INT_MAX );
+		if ( null === $result && $mail['to'] === $email['to']
+			&& $mail['subject'] === wp_specialchars_decode( $email['subject'] )
+			&& $mail['message'] === $email['body'] ) {
+			return true;
+		}
+		return $result;
+	};
+	add_filter( 'pre_wp_mail', $skip_digest, PHP_INT_MAX, 2 );
+	return $email;
+}, PHP_INT_MAX, 4 );
